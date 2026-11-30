@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/x-icon" href="https://openlayers.org/favicon.ico" />
@@ -8,11 +8,27 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>OpenLayers</title>
+  <title>Peta Fasilitas dan Wilayah</title>
 </head>
 <body>
   <!-- <h1>Map Pemetaan Data Rumah Sakit</h1> -->
   <div id="map" class="map"></div>
+  <fieldset id="layer-filter" aria-label="Filter jenis geometri">
+    <legend>Tampilkan layer</legend>
+    <label>
+      <input type="checkbox" data-layer="spatial_point" checked />
+      Point (titik)
+    </label>
+    <label>
+      <input type="checkbox" data-layer="spatial_polyline" checked />
+      Polyline (jalan)
+    </label>
+    <label>
+      <input type="checkbox" data-layer="spatial_polygon" checked />
+      Polygon (zona)
+    </label>
+  </fieldset>
+  <div id="data-status" role="status" aria-live="polite"></div>
 
   <!-- Start Fitur Pop Up -->
   <div id="popup" class="ol-popup">
