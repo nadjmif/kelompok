@@ -2,43 +2,157 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/x-icon" href="https://openlayers.org/favicon.ico" />
-
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.0/dist/css/bootstrap.min.css">
-
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-  <title>Peta Fasilitas dan Wilayah</title>
+  <meta name="theme-color" content="#123c43" />
+  <title>WebGIS Fasilitas Kesehatan</title>
 </head>
 <body>
-  <!-- <h1>Map Pemetaan Data Rumah Sakit</h1> -->
-  <div id="map" class="map"></div>
-  <fieldset id="layer-filter" aria-label="Filter jenis geometri">
-    <legend>Tampilkan layer</legend>
-    <label>
-      <input type="checkbox" data-layer="spatial_point" checked />
-      Point (titik)
-    </label>
-    <label>
-      <input type="checkbox" data-layer="spatial_polyline" checked />
-      Polyline (jalan)
-    </label>
-    <label>
-      <input type="checkbox" data-layer="spatial_polygon" checked />
-      Polygon (zona)
-    </label>
-  </fieldset>
-  <div id="data-status" role="status" aria-live="polite"></div>
+  <header class="site-header">
+    <a class="brand" href="#map" aria-label="WebGIS Fasilitas Kesehatan">
+      <span class="brand-mark" aria-hidden="true">+</span>
+      <span>WebGIS <b>Faskes</b></span>
+    </a>
+    <button id="nav-toggle" class="nav-toggle" type="button" aria-label="Buka navigasi" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <nav id="primary-nav" class="primary-nav" aria-label="Navigasi utama">
+      <a href="#home" data-page="home">Beranda</a>
+      <a href="#map" data-page="map">Peta</a>
+      <a href="#manage" data-page="manage">Kelola Data</a>
+      <a href="#about" data-page="about">Tentang</a>
+    </nav>
+  </header>
 
-  <!-- Start Fitur Pop Up -->
-  <div id="popup" class="ol-popup">
-    <a href="#" id="popup-closer" class="ol-popup-closer"></a>
-    <div id="popup-content"></div>
-  </div>
+  <main>
+    <section id="home-page" class="page-view home-page" hidden>
+      <div class="home-content">
+        <p class="eyebrow">SISTEM INFORMASI GEOGRAFIS</p>
+        <h1>Kenali sebaran fasilitas kesehatan dan akses jalannya.</h1>
+        <p class="home-description">
+          WebGIS untuk melihat fasilitas kesehatan, jaringan jalan, dan zona pelayanan secara interaktif.
+          Data spasial dikelola langsung melalui Supabase.
+        </p>
+        <div class="home-actions">
+          <a class="button button-primary" href="#map">Jelajahi Peta</a>
+          <a class="button button-secondary" href="#manage">Kelola Data</a>
+        </div>
+        <div class="home-facts" aria-label="Data yang tersedia">
+          <div><b>Fasilitas kesehatan</b><span>Apotek, rumah sakit, dan klinik</span></div>
+          <div><b>Jaringan jalan</b><span>Informasi kondisi dan aksesibilitas</span></div>
+          <div><b>Zona layanan</b><span>Area dan jangkauan pelayanan</span></div>
+        </div>
+      </div>
+    </section>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.0/dist/js/bootstrap.bundle.min.js"></script>
+    <section id="map-page" class="page-view map-page" hidden>
+      <div id="map" class="map"></div>
+      <fieldset id="layer-filter" aria-label="Filter peta">
+        <legend>Filter Peta</legend>
+        <div class="filter-group">
+          <p class="filter-heading">Jenis Fasilitas</p>
+          <label><input type="checkbox" data-facility-type="apotek" checked /> Apotek</label>
+          <label><input type="checkbox" data-facility-type="rumah sakit" checked /> Rumah Sakit</label>
+          <label><input type="checkbox" data-facility-type="klinik" checked /> Klinik</label>
+        </div>
+        <details>
+          <summary>Layer pendukung</summary>
+          <label><input type="checkbox" data-layer="spatial_polyline" checked /> Jalan</label>
+          <label><input type="checkbox" data-layer="spatial_polygon" checked /> Zona layanan</label>
+        </details>
+      </fieldset>
+      <div id="data-status" role="status" aria-live="polite"></div>
+      <div id="popup" class="ol-popup">
+        <a href="#" id="popup-closer" class="ol-popup-closer" aria-label="Tutup popup"></a>
+        <div id="popup-content"></div>
+      </div>
+    </section>
+
+    <section id="manage-page" class="page-view manage-page" hidden>
+      <div class="management-layout">
+        <section class="management-panel" aria-label="Manajemen data">
+          <div class="management-heading">
+            <p class="eyebrow">DATA SPASIAL</p>
+            <h1>Kelola Data</h1>
+            <p>Tambah, cari, perbarui, dan hapus data fasilitas serta layer pendukung.</p>
+          </div>
+          <div id="data-tabs" class="data-tabs" role="tablist" aria-label="Jenis data">
+            <button type="button" role="tab" data-table="spatial_point" aria-selected="true">Fasilitas</button>
+            <button type="button" role="tab" data-table="spatial_polyline" aria-selected="false">Jalan</button>
+            <button type="button" role="tab" data-table="spatial_polygon" aria-selected="false">Area/Zona</button>
+          </div>
+          <div id="management-status" class="management-status" role="status" aria-live="polite"></div>
+          <div id="records-view">
+            <div class="table-toolbar">
+              <label class="search-label">
+                <span class="visually-hidden">Cari data</span>
+                <input id="record-search" type="search" placeholder="Cari data..." autocomplete="off" />
+              </label>
+              <button id="refresh-records" class="button button-secondary" type="button">Muat ulang</button>
+              <button id="add-record" class="button button-primary" type="button">+ Tambah data</button>
+            </div>
+            <div class="table-scroll">
+              <table class="records-table">
+                <thead id="records-head"></thead>
+                <tbody id="records-body"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <span id="pagination-info"></span>
+              <div>
+                <button id="page-previous" class="button button-secondary" type="button">Sebelumnya</button>
+                <button id="page-next" class="button button-secondary" type="button">Berikutnya</button>
+              </div>
+            </div>
+          </div>
+          <form id="record-editor" class="record-editor" hidden>
+            <div class="editor-heading">
+              <div>
+                <p class="eyebrow">FORM DATA</p>
+                <h2 id="editor-title">Tambah data</h2>
+              </div>
+              <button id="cancel-editor" class="icon-button" type="button" aria-label="Tutup formulir">×</button>
+            </div>
+            <div id="record-fields" class="record-fields"></div>
+            <div class="geometry-controls">
+              <div>
+                <b>Geometri</b>
+                <p id="geometry-summary">Belum ada geometri yang dipilih.</p>
+              </div>
+              <button id="draw-geometry" class="button button-secondary" type="button">Pilih di peta</button>
+            </div>
+            <div class="editor-actions">
+              <button id="cancel-editor-footer" class="button button-secondary" type="button">Batal</button>
+              <button id="save-record" class="button button-primary" type="submit">Simpan data</button>
+            </div>
+          </form>
+        </section>
+        <section class="management-map-panel" aria-label="Peta untuk memilih geometri">
+          <div id="manage-map" class="manage-map"></div>
+          <div class="map-instructions">
+            <b>Pilih geometri pada peta</b>
+            <span>Gunakan tombol di formulir untuk mulai memilih titik atau menggambar garis/area.</span>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="about-page" class="page-view about-page" hidden>
+      <div class="about-content">
+        <p class="eyebrow">TENTANG SISTEM</p>
+        <h1>Informasi spasial untuk layanan kesehatan.</h1>
+        <p>
+          WebGIS ini menyajikan fasilitas kesehatan, jaringan jalan, dan zona layanan dalam satu peta
+          interaktif. Data dikelola dengan PostgreSQL/PostGIS melalui Supabase, lalu divisualisasikan
+          menggunakan OpenLayers.
+        </p>
+        <div class="technology-list">
+          <span>OpenLayers</span><span>Supabase</span><span>PostgreSQL + PostGIS</span><span>GeoJSON</span>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <script type="module" src="./main.js"></script>
-
+  <script type="module" src="./management.js"></script>
 </body>
 </html>

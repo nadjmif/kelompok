@@ -8,16 +8,28 @@ import GeoJSON from 'ol/format/GeoJSON.js';
 import { fromLonLat } from 'ol/proj.js';
 import { Fill, Icon, Stroke, Style } from 'ol/style.js';
 import Overlay from 'ol/Overlay.js';
+import hospitalIconUrl from './icon/hospital.png';
 
-const tableConfigs = [
+export const tableConfigs = [
   {
     table: 'spatial_point',
+    idColumn: 'gid',
     geometryColumn: import.meta.env.VITE_SPATIAL_POINT_GEOMETRY_COLUMN || 'geom',
-    fields: ['nama', 'jenis_fasilitas', 'kapasitas_pelayanan', 'jam_operasional', 'foto'],
+    fields: [
+      'gid',
+      'source_id',
+      'nama',
+      'jenis_fasilitas',
+      'kapasitas_pelayanan',
+      'jam_operasional',
+      'kelengkapan_layanan',
+      'jarak_jalan_utama',
+      'foto',
+    ],
     titleField: 'nama',
     style: new Style({
       image: new Icon({
-        src: 'icon/hospital.png',
+        src: hospitalIconUrl,
         anchor: [0.5, 1],
         anchorXUnits: 'fraction',
         anchorYUnits: 'fraction',
@@ -28,17 +40,29 @@ const tableConfigs = [
   },
   {
     table: 'spatial_polyline',
+    idColumn: 'id',
     geometryColumn: import.meta.env.VITE_SPATIAL_POLYLINE_GEOMETRY_COLUMN || 'geom',
-    fields: ['nama_jalan', 'kelas_jalan', 'kondisi', 'aksesibilitas'],
-    titleField: 'nama_jalan',
+    fields: ['id', 'source_id', 'nama', 'nama_jalan', 'kelas_jalan', 'kondisi', 'panjang_km_survei', 'aksesibilitas'],
+    titleField: 'nama',
     style: new Style({
       stroke: new Stroke({ color: '#fd7e14', width: 4 }),
     }),
   },
   {
     table: 'spatial_polygon',
+    idColumn: 'gid',
     geometryColumn: import.meta.env.VITE_SPATIAL_POLYGON_GEOMETRY_COLUMN || 'geom',
-    fields: ['nama', 'zona', 'rentang_jarak', 'luas_ha_survei', 'jumlah_fasilitas_survei'],
+    fields: [
+      'gid',
+      'source_id',
+      'nama',
+      'nama_area',
+      'zona',
+      'radius_m_survei',
+      'luas_ha_survei',
+      'rentang_jarak',
+      'jumlah_fasilitas_survei',
+    ],
     titleField: 'nama',
     style: new Style({
       fill: new Fill({ color: 'rgba(25, 135, 84, 0.18)' }),
@@ -47,12 +71,20 @@ const tableConfigs = [
   },
 ];
 
-const databaseLayers = new Map(
+const selectedFacilityTypes = new Set(['apotek', 'rumah sakit', 'klinik']);
+
+export const databaseLayers = new Map(
   tableConfigs.map((config) => [
     config.table,
     new VectorLayer({
       source: new VectorSource(),
-      style: config.style,
+      style: config.table === 'spatial_point'
+        ? (feature) => (
+          selectedFacilityTypes.has(normalizeFacilityType(feature.get('jenis_fasilitas')))
+            ? config.style
+            : undefined
+        )
+        : config.style,
     }),
   ]),
 );
@@ -77,7 +109,7 @@ const overlay = new Overlay({
   },
 });
 
-const map = new OlMap({
+export const map = new OlMap({
   target: 'map',
   layers: [
     new TileLayer({ source: new OSM() }),
@@ -91,6 +123,18 @@ const map = new OlMap({
   }),
 });
 
+document.querySelectorAll('#layer-filter input[data-facility-type]').forEach((checkbox) => {
+  checkbox.addEventListener('change', () => {
+    if (checkbox.checked) {
+      selectedFacilityTypes.add(checkbox.dataset.facilityType);
+    } else {
+      selectedFacilityTypes.delete(checkbox.dataset.facilityType);
+    }
+
+    databaseLayers.get('spatial_point').changed();
+  });
+});
+
 document.querySelectorAll('#layer-filter input[data-layer]').forEach((checkbox) => {
   const layer = databaseLayers.get(checkbox.dataset.layer);
   if (!layer) {
@@ -102,6 +146,19 @@ document.querySelectorAll('#layer-filter input[data-layer]').forEach((checkbox) 
   });
 });
 
+function normalizeFacilityType(value) {
+  const type = String(value ?? '')
+    .trim()
+    .toLocaleLowerCase('id')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+
+  if (type.includes('apotek')) return 'apotek';
+  if (type.includes('rumah sakit') || type === 'rs' || type.startsWith('rs ')) return 'rumah sakit';
+  if (type.includes('klinik')) return 'klinik';
+  return null;
+}
+
 function appendAttribute(label, value) {
   const paragraph = document.createElement('p');
   const heading = document.createElement('b');
@@ -110,7 +167,7 @@ function appendAttribute(label, value) {
   contentElement.append(paragraph);
 }
 
-function showFeature(feature, coordinate) {
+export function showFeature(feature, coordinate) {
   contentElement.replaceChildren();
 
   const sourceTable = feature.get('_sourceTable');
@@ -121,6 +178,7 @@ function showFeature(feature, coordinate) {
     contentElement.append(title);
 
     for (const field of config.fields) {
+      if (field === config.idColumn || field === 'source_id') continue;
       const value = feature.get(field);
       if (field === 'foto' && value) {
         const imageUrl = getSafeImageUrl(value);
@@ -139,6 +197,12 @@ function showFeature(feature, coordinate) {
           jenis_fasilitas: 'Jenis Fasilitas',
           kapasitas_pelayanan: 'Kapasitas Pelayanan',
           jam_operasional: 'Jam Operasional',
+          kelengkapan_layanan: 'Kelengkapan Layanan',
+          jarak_jalan_utama: 'Jarak ke Jalan Utama (meter)',
+          foto: 'Foto',
+          nama_area: 'Nama Area',
+          radius_m_survei: 'Radius (meter) Survei',
+          panjang_km_survei: 'Panjang (km) Survei',
           nama_jalan: 'Nama Jalan',
           kelas_jalan: 'Kelas Jalan',
           kondisi: 'Kondisi',
@@ -166,7 +230,7 @@ function showFeature(feature, coordinate) {
   overlay.setPosition(coordinate);
 }
 
-function getSafeImageUrl(value) {
+export function getSafeImageUrl(value) {
   try {
     const url = new URL(value, window.location.href);
     return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
@@ -176,6 +240,10 @@ function getSafeImageUrl(value) {
 }
 
 map.on('singleclick', (event) => {
+  if (window.location.hash === '#manage') {
+    overlay.setPosition(undefined);
+    return;
+  }
   const feature = map.forEachFeatureAtPixel(event.pixel, (item) => item);
   if (!feature) {
     overlay.setPosition(undefined);
@@ -191,7 +259,52 @@ closer.onclick = () => {
   return false;
 };
 
-function getSupabaseConfig() {
+const pageNames = new Set(['home', 'map', 'manage', 'about']);
+const navToggle = document.getElementById('nav-toggle');
+const primaryNav = document.getElementById('primary-nav');
+
+function showPage(name) {
+  const page = pageNames.has(name) ? name : 'map';
+  if (page !== 'map') overlay.setPosition(undefined);
+  document.querySelectorAll('.page-view').forEach((section) => {
+    section.hidden = section.id !== `${page}-page`;
+  });
+  document.querySelectorAll('#primary-nav [data-page]').forEach((link) => {
+    if (link.dataset.page === page) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  });
+
+  if (page === 'map') {
+    map.setTarget('map');
+  } else if (page === 'manage') {
+    map.setTarget('manage-map');
+  } else {
+    map.setTarget(undefined);
+  }
+  if (page === 'map' || page === 'manage') {
+    requestAnimationFrame(() => map.updateSize());
+  }
+
+  primaryNav.classList.remove('is-open');
+  navToggle.setAttribute('aria-expanded', 'false');
+}
+
+function handlePageChange() {
+  showPage(window.location.hash.slice(1));
+}
+
+window.addEventListener('hashchange', handlePageChange);
+handlePageChange();
+
+navToggle.addEventListener('click', () => {
+  const isOpen = primaryNav.classList.toggle('is-open');
+  navToggle.setAttribute('aria-expanded', String(isOpen));
+});
+
+export function getSupabaseConfig() {
   const url = import.meta.env.VITE_SUPABASE_URL?.trim();
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
   if (!url || !key || url.includes('your-project')) {
@@ -211,6 +324,14 @@ function validateColumnName(column) {
     throw new Error(`Nama kolom geometri tidak valid: "${column}".`);
   }
   return column;
+}
+
+export async function reloadTable(config) {
+  const supabase = getSupabaseConfig();
+  if (!supabase) {
+    throw new Error('Supabase belum dikonfigurasi. Isi URL dan anon/publishable key di .env.local.');
+  }
+  return loadTable(config, supabase);
 }
 
 async function loadTable(config, supabase) {
@@ -279,7 +400,9 @@ async function loadTable(config, supabase) {
     return feature;
   });
 
-  databaseLayers.get(config.table).getSource().addFeatures(features);
+  const source = databaseLayers.get(config.table).getSource();
+  source.clear();
+  source.addFeatures(features);
   return rows.length;
 }
 
@@ -289,7 +412,7 @@ async function loadSupabaseLayers() {
     if (!supabase) {
       statusElement.textContent =
         'Supabase belum dikonfigurasi. Salin .env.example menjadi .env.local lalu isi URL dan anon key.';
-      return;
+      return { configured: false, results: [] };
     }
 
     statusElement.textContent = 'Memuat data dari Supabase...';
@@ -314,10 +437,12 @@ async function loadSupabaseLayers() {
     ]
       .filter(Boolean)
       .join(' — ');
+    return { configured: true, results };
   } catch (error) {
     console.error('Konfigurasi Supabase tidak valid:', error);
     statusElement.textContent = `Konfigurasi Supabase tidak valid: ${error.message}`;
+    return { configured: false, error: error.message, results: [] };
   }
 }
 
-loadSupabaseLayers();
+export const initialDataLoad = loadSupabaseLayers();
